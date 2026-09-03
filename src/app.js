@@ -33,6 +33,7 @@ const expenseRoutes = require("./modules/expenses/expense.routes");
 const ticketRoutes = require("./modules/tickets/ticket.routes");
 const reportRoutes = require("./modules/reports/report.routes");
 const captainRoutes = require("./modules/captain/captain.routes");
+const advanceRoutes = require("./modules/advances/advance.routes");
 const leadCategoryRoutes = require("./modules/leads/leadCategory.routes");
 const appointmentRoutes = require("./modules/appointments/appointment.routes");
 const refundRoutes = require("./modules/refunds/refund.routes");
@@ -40,6 +41,10 @@ const vehicleRoutes = require("./modules/vehicles/vehicle.routes");
 const employeeRoutes = require("./modules/employees/employee.routes");
 const attendanceRoutes = require("./modules/attendance/attendance.routes");
 const payrollRoutes = require("./modules/payroll/payroll.routes");
+const quotationRoutes = require("./modules/quotations/quotation.routes");
+const publicRoutes = require("./modules/public/public.routes");
+const liveRoutes = require("./modules/live/live.routes");
+const searchRoutes = require("./modules/search/search.routes");
 
 function createApp() {
   const app = express();
@@ -57,11 +62,12 @@ function createApp() {
       },
     })
   );
-  app.use(helmet());
+  app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
   app.use(compression());
   app.use(cors(corsOptions()));
   app.use(express.json({ limit: "1mb" }));
   app.use(cookieParser(env.COOKIE_SECRET));
+  app.use("/uploads", express.static(env.UPLOAD_DIR));
   app.use(globalLimiter);
   app.use(csrfProtection);
 
@@ -96,11 +102,16 @@ function createApp() {
   app.use("/api/v1/tickets", ticketRoutes);
   app.use("/api/v1/reports", reportRoutes);
   app.use("/api/v1/captain", captainRoutes);
+  app.use("/api/v1/advances", advanceRoutes);
   app.use("/api/v1/refunds", refundRoutes);
   app.use("/api/v1/vehicles", vehicleRoutes);
   app.use("/api/v1/employees", employeeRoutes);
   app.use("/api/v1/attendance", attendanceRoutes);
   app.use("/api/v1/payroll", payrollRoutes);
+  app.use("/api/v1/quotations", quotationRoutes);
+  app.use("/api/v1/public", publicRoutes);
+  app.use("/api/v1/live", liveRoutes);
+  app.use("/api/v1/search", searchRoutes);
 
   app.use(notFound);
   app.use(errorHandler);

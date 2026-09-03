@@ -5,6 +5,7 @@ const expenseSchema = new mongoose.Schema(
     code: { type: String, required: true, unique: true },
     kind: { type: String, enum: ["trip", "operational"], default: "trip" },
     tripId: { type: mongoose.Schema.Types.ObjectId, ref: "Trip", default: null },
+    checklistItemId: { type: mongoose.Schema.Types.ObjectId, default: null },
     category: {
       type: String,
       enum: [

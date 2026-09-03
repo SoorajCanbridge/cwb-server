@@ -15,7 +15,7 @@ module.exports = createCrudService({
   resourceName: "Destination",
   moduleName: "destinations",
   serialize: serializeDestination,
-  searchFields: ["name", "region", "slug"],
+  searchFields: ["name", "region", "city", "address", "slug", "kind"],
   sortFields: ["createdAt", "name"],
   beforeCreate: async (data) => ({ slug: data.slug || `${slugify(data.name)}-${Date.now().toString(36)}` }),
 });

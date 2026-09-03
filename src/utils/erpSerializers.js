@@ -1,4 +1,5 @@
 const { idOf, pickUser } = require("./serialize");
+const { OPTIONAL_BOARDING_KINDS, CHECKLIST_KINDS } = require("../constants/destinations");
 
 function money(doc) {
   return {
@@ -170,16 +171,54 @@ function serializeCommunication(doc) {
   };
 }
 
+function serializeContact(item) {
+  if (!item) return null;
+  return {
+    id: item._id ? idOf(item) : "",
+    name: item.name || "",
+    role: item.role || "",
+    phone: item.phone || "",
+    email: item.email || "",
+    notes: item.notes || "",
+  };
+}
+
 function serializeDestination(doc) {
   return {
     id: idOf(doc),
     name: doc.name,
     slug: doc.slug,
+    kind: doc.kind || "destination",
     region: doc.region || "",
+    city: doc.city || "",
+    state: doc.state || "",
+    country: doc.country || "",
+    address: doc.address || "",
     description: doc.description || "",
+    highlights: doc.highlights || [],
     lat: doc.lat,
     lng: doc.lng,
     radiusMeters: doc.radiusMeters,
+    mapUrl: doc.mapUrl || "",
+    typicalArrivalTime: doc.typicalArrivalTime || "",
+    typicalDepartureTime: doc.typicalDepartureTime || "",
+    typicalDurationMinutes: doc.typicalDurationMinutes ?? null,
+    openingHours: doc.openingHours || "",
+    bestTimeToVisit: doc.bestTimeToVisit || "",
+    closedDays: doc.closedDays || "",
+    phone: doc.phone || "",
+    email: doc.email || "",
+    website: doc.website || "",
+    emergencyPhone: doc.emergencyPhone || "",
+    contacts: (doc.contacts || []).map(serializeContact),
+    amenities: doc.amenities || [],
+    entryFeePaise: doc.entryFeePaise || 0,
+    costNotes: doc.costNotes || "",
+    parkingNotes: doc.parkingNotes || "",
+    instructions: doc.instructions || "",
+    stay: doc.stay || {},
+    food: doc.food || {},
+    activity: doc.activity || {},
     status: doc.status,
     createdAt: doc.createdAt,
     updatedAt: doc.updatedAt,
@@ -206,6 +245,62 @@ function serializePackage(doc) {
 
 function availableSlots(trip) {
   return Math.max(0, (trip.capacity || 0) - (trip.reservedSlots || 0) - (trip.bookedSlots || 0) - (trip.blockedSlots || 0));
+}
+
+function inferChecklistKind(item) {
+  if (item.kind && CHECKLIST_KINDS.includes(item.kind)) return item.kind;
+  const label = String(item.label || "").toLowerCase();
+  if (label.includes("pickup")) return "pickup";
+  if (label.includes("drop")) return "dropoff";
+  if (label.includes("return")) return "return";
+  if (label.includes("stay") || label.includes("hotel") || label.includes("camp")) return "stay";
+  if (label.includes("meal") || label.includes("food") || label.includes("lunch") || label.includes("dinner") || label.includes("breakfast")) return "food";
+  if (label.includes("activity") || label.includes("attraction") || label.includes("trek")) return "activity";
+  if (label.includes("destination")) return "destination";
+  return "destination";
+}
+
+function serializeChecklistItem(item) {
+  const kind = inferChecklistKind(item);
+  const minutes = item.timeSpentMinutes != null
+    ? item.timeSpentMinutes
+    : item.arrivedAt && item.departedAt
+      ? Math.max(0, Math.round((new Date(item.departedAt) - new Date(item.arrivedAt)) / 60000))
+      : null;
+  return {
+    id: idOf(item),
+    label: item.label,
+    sortOrder: item.sortOrder,
+    kind,
+    destinationId: item.destinationId ? idOf(item.destinationId) : "",
+    boardingPhase: kind === "pickup" ? "pickup" : kind === "dropoff" ? "dropoff" : "reboard",
+    requiresBoarding: OPTIONAL_BOARDING_KINDS.includes(kind) ? Boolean(item.requiresBoarding) : ["pickup", "destination", "return", "dropoff"].includes(kind),
+    day: item.day ?? null,
+    address: item.address || "",
+    phone: item.phone || "",
+    contactName: item.contactName || "",
+    contacts: (item.contacts || []).map(serializeContact).filter(Boolean),
+    plannedArrivalTime: item.plannedArrivalTime || "",
+    plannedDepartureTime: item.plannedDepartureTime || "",
+    plannedDurationMinutes: item.plannedDurationMinutes ?? null,
+    instructions: item.instructions || "",
+    expectedLat: item.expectedLat,
+    expectedLng: item.expectedLng,
+    radiusMeters: item.radiusMeters,
+    arrivedAt: item.arrivedAt || null,
+    departedAt: item.departedAt || null,
+    timeSpentMinutes: minutes,
+    status: item.status,
+    verificationStatus: item.verificationStatus,
+    verifiedAt: item.verifiedAt,
+    verifiedBy: pickUser(item.verifiedBy),
+    lat: item.lat,
+    lng: item.lng,
+    distanceMeters: item.distanceMeters,
+    gpsAccuracy: item.gpsAccuracy,
+    imageUrl: item.imageUrl || "",
+    notes: item.notes || "",
+  };
 }
 
 function serializeTrip(doc) {
@@ -235,6 +330,8 @@ function serializeTrip(doc) {
     blockedSlots: doc.blockedSlots || 0,
     availableSlots: availableSlots(doc),
     status: doc.status,
+    startedAt: doc.startedAt || null,
+    completedAt: doc.completedAt || null,
     captain: pickUser(doc.captainId),
     driver: pickUser(doc.driverId),
     vehicleId: doc.vehicleId ? idOf(doc.vehicleId) : "",
@@ -244,24 +341,26 @@ function serializeTrip(doc) {
     vehicle: doc.vehicle || {},
     pnl: doc.pnl || null,
     itinerary: doc.itinerary || [],
-    checklist: (doc.checklist || []).map((item) => ({
+    checklist: (doc.checklist || []).map(serializeChecklistItem),
+    pickupMode: doc.pickupMode || "single",
+    prepOpensAt: doc.prepOpensAt || null,
+    prepOpen: Boolean(doc.prepOpensAt && new Date(doc.prepOpensAt) <= new Date()),
+    prepNotifiedAt: doc.prepNotifiedAt || null,
+    prepCompletedAt: doc.prepCompletedAt || null,
+    prepChecklist: (doc.prepChecklist || []).map((item) => ({
       id: idOf(item),
+      key: item.key || "",
       label: item.label,
-      sortOrder: item.sortOrder,
-      expectedLat: item.expectedLat,
-      expectedLng: item.expectedLng,
-      radiusMeters: item.radiusMeters,
-      status: item.status,
-      verificationStatus: item.verificationStatus,
-      verifiedAt: item.verifiedAt,
-      verifiedBy: pickUser(item.verifiedBy),
-      lat: item.lat,
-      lng: item.lng,
-      distanceMeters: item.distanceMeters,
-      gpsAccuracy: item.gpsAccuracy,
-      imageUrl: item.imageUrl || "",
+      required: item.required !== false,
+      done: Boolean(item.done),
+      doneAt: item.doneAt || null,
+      doneBy: pickUser(item.doneBy),
       notes: item.notes || "",
+      imageUrl: item.imageUrl || "",
     })),
+    lastLocation: doc.lastLocation && doc.lastLocation.lat != null ? doc.lastLocation : null,
+    settlement: doc.settlement || { status: "pending" },
+    statusBeforeEmergency: doc.statusBeforeEmergency || "",
     createdAt: doc.createdAt,
     updatedAt: doc.updatedAt,
   };
@@ -276,10 +375,15 @@ function serializePassenger(item) {
     phone: item.phone || "",
     emergencyContact: item.emergencyContact || "",
     pickupLocation: item.pickupLocation || "",
+    dropLocation: item.dropLocation || "",
+    pickupStopId: item.pickupStopId ? String(item.pickupStopId) : "",
+    dropStopId: item.dropStopId ? String(item.dropStopId) : "",
+    contactedAt: item.contactedAt || null,
     specialRequirements: item.specialRequirements || "",
     attendanceStatus: item.attendanceStatus,
     attendanceAt: item.attendanceAt,
     attendanceMethod: item.attendanceMethod || "",
+    attendanceDeviceInfo: item.attendanceDeviceInfo || "",
   };
 }
 
@@ -292,9 +396,30 @@ function serializePayment(item) {
     method: item.method,
     reference: item.reference || "",
     status: item.status,
+    source: item.source || "office",
+    payerName: item.payerName || "",
+    screenshotUrl: item.screenshotUrl || "",
+    tripId: item.tripId ? idOf(item.tripId) : "",
     collectedBy: pickUser(item.collectedBy),
+    verifiedBy: pickUser(item.verifiedBy),
+    verifiedAt: item.verifiedAt || null,
+    rejectReason: item.rejectReason || "",
     paidAt: item.paidAt,
     notes: item.notes || "",
+  };
+}
+
+function serializeCharge(item) {
+  return {
+    id: idOf(item),
+    code: item.code || "",
+    label: item.label,
+    amountPaise: item.amountPaise,
+    reason: item.reason || "",
+    imageUrl: item.imageUrl || "",
+    addedBy: pickUser(item.addedBy),
+    addedAt: item.addedAt,
+    status: item.status || "active",
   };
 }
 
@@ -308,15 +433,20 @@ function serializeBooking(doc) {
     trip: doc.tripId && doc.tripId.name ? { id: idOf(doc.tripId), name: doc.tripId.name, code: doc.tripId.code, startAt: doc.tripId.startAt } : null,
     packageId: doc.packageId ? idOf(doc.packageId) : "",
     leadId: doc.leadId ? idOf(doc.leadId) : "",
+    quotationId: doc.quotationId ? idOf(doc.quotationId) : "",
     salesperson: pickUser(doc.salespersonId),
     passengerCount: doc.passengerCount,
     passengers: (doc.passengers || []).map(serializePassenger),
     ...money(doc),
+    chargesPaise: doc.chargesPaise || 0,
+    charges: (doc.charges || []).map(serializeCharge),
+    pendingPaise: (doc.payments || []).filter((payment) => payment.status === "pending").reduce((sum, payment) => sum + (payment.amountPaise || 0), 0),
     refundedPaise: doc.refundedPaise || 0,
     payments: (doc.payments || []).map(serializePayment),
     rating: doc.rating || null,
     status: doc.status,
     slotState: doc.slotState,
+    holdExpiresAt: doc.holdExpiresAt || null,
     notes: doc.notes || "",
     cancelledAt: doc.cancelledAt,
     cancelReason: doc.cancelReason || "",
@@ -358,6 +488,7 @@ function serializeExpense(doc) {
     code: doc.code,
     kind: doc.kind,
     tripId: doc.tripId ? idOf(doc.tripId) : "",
+    checklistItemId: doc.checklistItemId ? String(doc.checklistItemId) : "",
     trip: doc.tripId && doc.tripId.name ? { id: idOf(doc.tripId), name: doc.tripId.name, code: doc.tripId.code } : null,
     category: doc.category,
     amountPaise: doc.amountPaise,
@@ -515,6 +646,52 @@ function serializeRating(doc) {
   };
 }
 
+function serializeAdvance(doc, derived = {}) {
+  const paidPaise = doc.paidPaise || 0;
+  const spentPaise = derived.spentPaise || 0;
+  const remainingPaise = paidPaise - spentPaise;
+  return {
+    id: idOf(doc),
+    code: doc.code,
+    tripId: doc.tripId ? idOf(doc.tripId) : "",
+    trip: doc.tripId && doc.tripId.name ? { id: idOf(doc.tripId), name: doc.tripId.name, code: doc.tripId.code } : null,
+    captainId: doc.captainId ? idOf(doc.captainId) : "",
+    captain: pickUser(doc.captainId),
+    requestedPaise: doc.requestedPaise || 0,
+    approvedPaise: doc.approvedPaise || 0,
+    paidPaise,
+    spentPaise,
+    remainingPaise,
+    toReturnPaise: Math.max(0, remainingPaise),
+    reimbursementPaise: Math.max(0, -remainingPaise),
+    status: doc.status,
+    notes: doc.notes || "",
+    reviewNotes: doc.reviewNotes || "",
+    requestedBy: pickUser(doc.requestedBy),
+    approvedBy: pickUser(doc.approvedBy),
+    paidAt: doc.paidAt,
+    settledAt: doc.settledAt,
+    createdAt: doc.createdAt,
+    updatedAt: doc.updatedAt,
+  };
+}
+
+function serializeTripDocument(doc) {
+  return {
+    id: idOf(doc),
+    tripId: doc.tripId ? idOf(doc.tripId) : "",
+    type: doc.type,
+    title: doc.title,
+    fileUrl: doc.fileUrl || "",
+    source: doc.source,
+    notes: doc.notes || "",
+    body: doc.body || "",
+    uploadedBy: pickUser(doc.uploadedBy),
+    createdAt: doc.createdAt,
+    updatedAt: doc.updatedAt,
+  };
+}
+
 function serializeTicket(doc) {
   return {
     id: idOf(doc),
@@ -557,6 +734,8 @@ module.exports = {
   serializeInvoice,
   serializeExpense,
   serializeTicket,
+  serializeAdvance,
+  serializeTripDocument,
   serializeRefund,
   serializeVehicle,
   serializeEmployee,
@@ -564,5 +743,9 @@ module.exports = {
   serializePayrollPeriod,
   serializePayrollLine,
   serializeRating,
+  serializePassenger,
+  serializePayment,
+  serializeCharge,
+  serializeChecklistItem,
   availableSlots,
 };

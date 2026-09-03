@@ -13,6 +13,7 @@ const { sendVerificationEmail, sendPasswordResetEmail } = require("../../utils/m
 const { resolveAccess } = require("./auth.access");
 const auditService = require("../audit/audit.service");
 const notificationService = require("../notifications/notification.service");
+const logger = require("../../config/logger");
 
 function clientMeta(req) {
   return {
@@ -61,7 +62,11 @@ async function issueVerification(user) {
     tokenHash: token.hash,
     expiresAt: addHours(new Date(), env.EMAIL_VERIFY_TTL_HOURS),
   });
-  await sendVerificationEmail({ to: user.email, name: user.name, token: token.raw });
+  try {
+    await sendVerificationEmail({ to: user.email, name: user.name, token: token.raw });
+  } catch (error) {
+    logger.error({ err: error, userId: String(user._id) }, "Failed to send verification email");
+  }
 }
 
 async function signup({ name, email, password }, req) {
@@ -209,7 +214,11 @@ async function forgotPassword(email, req) {
       tokenHash: token.hash,
       expiresAt: addMinutes(new Date(), env.PASSWORD_RESET_TTL_MINUTES),
     });
-    await sendPasswordResetEmail({ to: user.email, name: user.name, token: token.raw });
+    try {
+      await sendPasswordResetEmail({ to: user.email, name: user.name, token: token.raw });
+    } catch (error) {
+      logger.error({ err: error, userId: String(user._id) }, "Failed to send password reset email");
+    }
     await auditService.log({
       actor: user,
       action: "forgot_password",

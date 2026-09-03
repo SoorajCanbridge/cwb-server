@@ -76,4 +76,41 @@ async function createMember(overrides = {}) {
   });
 }
 
-module.exports = { setupDb, teardownDb, app, api, login, createMember };
+async function createCaptain(overrides = {}) {
+  const role = await Role.findOne({ slug: "captain" });
+  return User.create({
+    name: overrides.name || "Captain User",
+    email: overrides.email || "captain@example.com",
+    passwordHash: await hashPassword(overrides.password || "Captain123"),
+    status: "active",
+    emailVerifiedAt: new Date(),
+    roleIds: [role._id],
+  });
+}
+
+async function mobileLogin(email, password) {
+  const res = await request(app())
+    .post("/api/v1/auth/mobile/login")
+    .set("X-Requested-With", "XMLHttpRequest")
+    .send({ email, password });
+  return res;
+}
+
+function bearer(token) {
+  return {
+    Authorization: `Bearer ${token}`,
+    "X-Requested-With": "XMLHttpRequest",
+  };
+}
+
+module.exports = {
+  setupDb,
+  teardownDb,
+  app,
+  api,
+  login,
+  createMember,
+  createCaptain,
+  mobileLogin,
+  bearer,
+};

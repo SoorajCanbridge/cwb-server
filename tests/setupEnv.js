@@ -8,3 +8,6 @@ process.env.COOKIE_SAMESITE = "lax";
 process.env.LOG_LEVEL = "silent";
 process.env.SMTP_HOST = "127.0.0.1";
 process.env.SMTP_PORT = "1025";
+process.env.AWS_S3_BUCKET = "";
+process.env.AWS_ACCESS_KEY_ID = "";
+process.env.AWS_SECRET_ACCESS_KEY = "";

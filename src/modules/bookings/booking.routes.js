@@ -10,12 +10,16 @@ const service = require("./booking.service");
 const refundService = require("../refunds/refund.service");
 
 const passenger = Joi.object({
+  id: objectId,
   name: Joi.string().required(),
   age: Joi.number().allow(null),
   gender: Joi.string().valid("male", "female", "other", "unspecified"),
   phone: Joi.string().allow(""),
   emergencyContact: Joi.string().allow(""),
   pickupLocation: Joi.string().allow(""),
+  dropLocation: Joi.string().allow(""),
+  pickupStopId: objectId.allow("", null),
+  dropStopId: objectId.allow("", null),
   specialRequirements: Joi.string().allow(""),
 });
 
@@ -65,6 +69,49 @@ const paymentSchema = Joi.object({
 const cancelSchema = Joi.object({
   params: Joi.object({ id: objectId.required() }).required(),
   body: Joi.object({ reason: Joi.string().allow("") }).required(),
+});
+
+const paymentDecisionSchema = Joi.object({
+  params: Joi.object({ id: objectId.required(), paymentId: objectId.required() }).required(),
+  body: Joi.object({
+    reference: Joi.string().allow(""),
+    notes: Joi.string().allow(""),
+    reason: Joi.string().allow(""),
+    override: Joi.boolean(),
+  }),
+});
+
+const chargeSchema = Joi.object({
+  params: Joi.object({ id: objectId.required() }).required(),
+  body: Joi.object({
+    label: Joi.string().trim().min(2).required(),
+    amountPaise: Joi.number().integer().min(1).required(),
+    reason: Joi.string().allow(""),
+    imageUrl: Joi.string().allow(""),
+  }).required(),
+});
+
+const waiveSchema = Joi.object({
+  params: Joi.object({ id: objectId.required(), chargeId: objectId.required() }).required(),
+  body: Joi.object({ reason: Joi.string().allow("") }),
+});
+
+const assignStopsSchema = Joi.object({
+  params: Joi.object({ id: objectId.required() }).required(),
+  body: Joi.object({
+    assignments: Joi.array()
+      .items(
+        Joi.object({
+          passengerId: objectId.required(),
+          pickupStopId: objectId.allow("", null),
+          dropStopId: objectId.allow("", null),
+          pickupLocation: Joi.string().allow(""),
+          dropLocation: Joi.string().allow(""),
+        })
+      )
+      .min(1)
+      .required(),
+  }).required(),
 });
 
 const refundSchema = Joi.object({
@@ -133,6 +180,32 @@ async function addRating(req, res) {
   return success(res, { message: "Rating recorded", data: { booking } });
 }
 
+async function verifyPayment(req, res) {
+  if (req.body?.override && !req.isSuperAdmin && !req.permissions?.includes("payments.override")) req.body.override = false;
+  const booking = await service.verifyPayment(req.params.id, req.params.paymentId, req.body || {}, req.user, req);
+  return success(res, { message: "Payment verified", data: { booking } });
+}
+
+async function rejectPayment(req, res) {
+  const booking = await service.rejectPayment(req.params.id, req.params.paymentId, req.body || {}, req.user, req);
+  return success(res, { message: "Payment rejected", data: { booking } });
+}
+
+async function addCharge(req, res) {
+  const data = await service.addCharge(req.params.id, req.body, req.user, req);
+  return success(res, { message: "Charge added", data, status: 201 });
+}
+
+async function waiveCharge(req, res) {
+  const booking = await service.waiveCharge(req.params.id, req.params.chargeId, req.body || {}, req.user, req);
+  return success(res, { message: "Charge waived", data: { booking } });
+}
+
+async function assignStops(req, res) {
+  const booking = await service.assignStops(req.params.id, req.body, req.user, req);
+  return success(res, { message: "Passenger stops updated", data: { booking } });
+}
+
 const router = express.Router();
 router.use(authenticate);
 router.get("/", requirePermission("bookings.view"), catchAsync(controller.list));
@@ -144,6 +217,11 @@ router.post("/:id/cancel", requirePermission("bookings.cancel"), validate(cancel
 router.post("/:id/refunds", requirePermission("refunds.create"), validate(refundSchema), catchAsync(createRefund));
 router.post("/:id/complete", requirePermission("bookings.update"), validate(idParamSchema()), catchAsync(complete));
 router.post("/:id/rating", requirePermission("ratings.create"), validate(ratingSchema), catchAsync(addRating));
+router.post("/:id/payments/:paymentId/verify", requirePermission("payments.verify"), validate(paymentDecisionSchema), catchAsync(verifyPayment));
+router.post("/:id/payments/:paymentId/reject", requirePermission("payments.verify"), validate(paymentDecisionSchema), catchAsync(rejectPayment));
+router.post("/:id/charges", requirePermission("bookings.update"), validate(chargeSchema), catchAsync(addCharge));
+router.post("/:id/charges/:chargeId/waive", requirePermission("bookings.update"), validate(waiveSchema), catchAsync(waiveCharge));
+router.post("/:id/assign-stops", requirePermission("bookings.update"), validate(assignStopsSchema), catchAsync(assignStops));
 router.get("/:id", requirePermission("bookings.view"), validate(idParamSchema()), catchAsync(controller.get));
 router.patch("/:id", requirePermission("bookings.update"), validate(updateSchema), catchAsync(controller.update));
 

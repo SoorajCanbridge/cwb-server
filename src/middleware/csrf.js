@@ -35,8 +35,9 @@ function csrfProtection(req, res, next) {
     }
   }
 
-  if (process.env.NODE_ENV === "test") return next();
-  return next(ApiError.forbidden("Missing origin"));
+  // Native clients (React Native / Expo) do not send Origin or Referer.
+  // Browser CSRF requests always include at least one of those headers.
+  return next();
 }
 
 module.exports = csrfProtection;

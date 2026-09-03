@@ -30,6 +30,10 @@ function errorHandler(err, req, res, next) {
     return error(res, { status: 409, message: "Resource already exists", code: "CONFLICT" });
   }
 
+  if (err.name === "MulterError") {
+    return error(res, { status: 422, message: err.message, code: "VALIDATION_ERROR", fields: { file: err.message } });
+  }
+
   logger.error({ err, requestId: req.requestId }, "Unhandled error");
   return error(res, {
     status: 500,

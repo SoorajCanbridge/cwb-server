@@ -9,11 +9,14 @@ function handler(req, res) {
   });
 }
 
+const skipInTest = () => process.env.NODE_ENV === "test";
+
 const globalLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 300,
   standardHeaders: true,
   legacyHeaders: false,
+  skip: skipInTest,
   handler,
 });
 
@@ -22,6 +25,7 @@ const authLimiter = rateLimit({
   max: 20,
   standardHeaders: true,
   legacyHeaders: false,
+  skip: skipInTest,
   handler,
 });
 

@@ -16,4 +16,9 @@ async function markAllRead(req, res) {
   return success(res, { message: "All notifications marked read", data: null });
 }
 
-module.exports = { list, markRead, markAllRead };
+async function broadcast(req, res) {
+  const data = await notificationService.broadcastToCaptains(req.body);
+  return success(res, { message: "Announcement sent", data });
+}
+
+module.exports = { list, markRead, markAllRead, broadcast };

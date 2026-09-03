@@ -18,7 +18,41 @@ async function get() {
     commissionRateBps: settings.commissionRateBps ?? 200,
     signupEnabled: settings.signupEnabled,
     maintenanceMode: settings.maintenanceMode,
+    upiId: settings.upiId || "",
+    upiPayeeName: settings.upiPayeeName || "",
+    paymentInstructions: settings.paymentInstructions || "",
+    prepWindowHours: settings.prepWindowHours ?? 24,
+    bookingHoldHours: settings.bookingHoldHours ?? 48,
+    quotationValidityDays: settings.quotationValidityDays ?? 7,
+    quotationTerms: settings.quotationTerms || "",
+    locationPingSeconds: settings.locationPingSeconds ?? 30,
+    whatsappProvider: settings.whatsappProvider || "none",
+    whatsappWebhookUrl: settings.whatsappWebhookUrl || "",
+    smsProvider: settings.smsProvider || "none",
+    smsWebhookUrl: settings.smsWebhookUrl || "",
     updatedAt: settings.updatedAt,
+  };
+}
+
+async function raw() {
+  return Settings.findOneAndUpdate({ key: "app" }, { $setOnInsert: { key: "app" } }, { upsert: true, new: true }).lean();
+}
+
+/** Public, non-sensitive subset used by customer-facing pages and the captain app. */
+async function publicInfo() {
+  const settings = await raw();
+  return {
+    name: settings.name,
+    legalName: settings.legalName || settings.name,
+    phone: settings.phone || "",
+    supportEmail: settings.supportEmail || "",
+    address: settings.address || "",
+    logoUrl: settings.logoUrl || "",
+    gstin: settings.gstin || "",
+    upiId: settings.upiId || "",
+    upiPayeeName: settings.upiPayeeName || settings.legalName || settings.name,
+    paymentInstructions: settings.paymentInstructions || "",
+    locationPingSeconds: settings.locationPingSeconds ?? 30,
   };
 }
 
@@ -40,4 +74,4 @@ async function update(payload, actor, req) {
   return get();
 }
 
-module.exports = { get, update };
+module.exports = { get, update, raw, publicInfo };

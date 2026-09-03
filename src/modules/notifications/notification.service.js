@@ -1,9 +1,31 @@
 const Notification = require("../../models/Notification");
+const Role = require("../../models/Role");
+const User = require("../../models/User");
 const { parsePagination, paginationMeta } = require("../../utils/pagination");
 const ApiError = require("../../utils/ApiError");
 
 async function create({ userId, type, title, body = "", data = {}, channels = ["in_app"] }) {
   return Notification.create({ userId, type, title, body, data, channels });
+}
+
+async function broadcastToCaptains({ title, body = "" }) {
+  const roles = await Role.find({ slug: { $in: ["captain", "driver"] } }).select("_id");
+  const users = await User.find({
+    roleIds: { $in: roles.map((role) => role._id) },
+    deletedAt: null,
+    status: "active",
+  }).select("_id");
+  if (!users.length) return { count: 0 };
+  await Notification.insertMany(
+    users.map((user) => ({
+      userId: user._id,
+      type: "announcement",
+      title,
+      body,
+      channels: ["in_app"],
+    }))
+  );
+  return { count: users.length };
 }
 
 async function listForUser(userId, query = {}) {
@@ -46,4 +68,4 @@ async function markAllRead(userId) {
   await Notification.updateMany({ userId, readAt: null }, { readAt: new Date() });
 }
 
-module.exports = { create, listForUser, markRead, markAllRead };
+module.exports = { create, listForUser, markRead, markAllRead, broadcastToCaptains };

@@ -1,6 +1,7 @@
 const path = require("path");
 const dotenv = require("dotenv");
 
+dotenv.config({ path: path.resolve(__dirname, "../.env") });
 dotenv.config({ path: path.resolve(__dirname, "../../.env") });
 
 function required(name, fallback) {
@@ -53,6 +54,13 @@ const env = {
   SUPERADMIN_EMAIL: process.env.SUPERADMIN_EMAIL || "admin@example.com",
   SUPERADMIN_PASSWORD: process.env.SUPERADMIN_PASSWORD || "ChangeMeNow!23",
   SUPERADMIN_NAME: process.env.SUPERADMIN_NAME || "Super Admin",
+  UPLOAD_DIR: process.env.UPLOAD_DIR || path.resolve(__dirname, "../../uploads"),
+  AWS_REGION: process.env.AWS_REGION || process.env.AWS_S3_REGION || "ap-south-1",
+  AWS_ACCESS_KEY_ID: process.env.AWS_ACCESS_KEY_ID || "",
+  AWS_SECRET_ACCESS_KEY: process.env.AWS_SECRET_ACCESS_KEY || "",
+  AWS_S3_BUCKET: process.env.AWS_S3_BUCKET || "",
+  AWS_S3_PUBLIC_URL: (process.env.AWS_S3_PUBLIC_URL || "").replace(/\/$/, ""),
+  AWS_S3_PREFIX: (process.env.AWS_S3_PREFIX || "uploads").replace(/^\/|\/$/g, ""),
 };
 
 env.isProduction = env.NODE_ENV === "production";

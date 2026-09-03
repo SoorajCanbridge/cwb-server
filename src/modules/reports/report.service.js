@@ -69,6 +69,66 @@ async function dashboard() {
   const expenseTotal = expenses[0]?.total || 0;
   const conversionRate = newLeads ? Math.round((confirmedBookings / Math.max(newLeads, 1)) * 1000) / 10 : 0;
 
+  const sixMonthsAgo = new Date(todayStart.getFullYear(), todayStart.getMonth() - 5, 1);
+  const [funnelRows, revenueRows, expenseRows, todayTripDocs, pendingRows, receivableRows] = await Promise.all([
+    Lead.aggregate([{ $match: { deletedAt: null, createdAt: { $gte: sixMonthsAgo } } }, { $group: { _id: "$status", count: { $sum: 1 } } }]),
+    Booking.aggregate([
+      { $match: { deletedAt: null } },
+      { $unwind: "$payments" },
+      { $match: { "payments.status": "succeeded", "payments.paidAt": { $gte: sixMonthsAgo } } },
+      { $group: { _id: { y: { $year: "$payments.paidAt" }, m: { $month: "$payments.paidAt" } }, total: { $sum: "$payments.amountPaise" } } },
+    ]),
+    Expense.aggregate([
+      { $match: { deletedAt: null, status: { $in: ["approved", "submitted", "reviewed"] }, date: { $gte: sixMonthsAgo } } },
+      { $group: { _id: { y: { $year: "$date" }, m: { $month: "$date" } }, total: { $sum: "$amountPaise" } } },
+    ]),
+    Trip.find(notDeleted({ startAt: { $lte: todayEnd }, endAt: { $gte: todayStart }, status: { $ne: "cancelled" } }))
+      .populate(["captainId", "vehicleId"])
+      .sort({ startAt: 1 })
+      .limit(12)
+      .lean(),
+    Booking.aggregate([
+      { $match: { deletedAt: null } },
+      { $unwind: "$payments" },
+      { $match: { "payments.status": "pending" } },
+      { $group: { _id: null, count: { $sum: 1 }, total: { $sum: "$payments.amountPaise" } } },
+    ]),
+    Booking.aggregate([
+      { $match: { deletedAt: null, balancePaise: { $gt: 0 }, status: { $nin: ["cancelled", "refunded", "enquiry"] } } },
+      { $lookup: { from: "trips", localField: "tripId", foreignField: "_id", as: "trip" } },
+      { $unwind: { path: "$trip", preserveNullAndEmptyArrays: true } },
+      {
+        $group: {
+          _id: {
+            $switch: {
+              branches: [
+                { case: { $lt: ["$trip.startAt", todayStart] }, then: "overdue" },
+                { case: { $lt: ["$trip.startAt", new Date(todayStart.getTime() + 7 * 86400000)] }, then: "due_this_week" },
+              ],
+              default: "later",
+            },
+          },
+          count: { $sum: 1 },
+          total: { $sum: "$balancePaise" },
+        },
+      },
+    ]),
+  ]);
+
+  const funnelOrder = ["new", "contacted", "qualified", "quotation", "negotiation", "booked", "lost"];
+  const funnel = funnelOrder.map((status) => ({ status, count: funnelRows.find((row) => row._id === status)?.count || 0 }));
+  const months = [];
+  for (let i = 5; i >= 0; i -= 1) {
+    const date = new Date(todayStart.getFullYear(), todayStart.getMonth() - i, 1);
+    const key = { y: date.getFullYear(), m: date.getMonth() + 1 };
+    const find = (rows) => rows.find((row) => row._id.y === key.y && row._id.m === key.m)?.total || 0;
+    months.push({ month: date.toLocaleString("en-IN", { month: "short", year: "2-digit" }), revenuePaise: find(revenueRows), expensesPaise: find(expenseRows) });
+  }
+  const receivables = { overdue: { count: 0, totalPaise: 0 }, due_this_week: { count: 0, totalPaise: 0 }, later: { count: 0, totalPaise: 0 } };
+  receivableRows.forEach((row) => {
+    receivables[row._id] = { count: row.count, totalPaise: row.total };
+  });
+
   return {
     sales: { newLeads, quotations: await Lead.countDocuments(notDeleted({ status: "quotation" })), confirmedBookings, conversionRate },
     operations: { todaysTrips, upcomingTrips, activeTrips, completedTrips, cancelledTrips },
@@ -81,6 +141,22 @@ async function dashboard() {
     support: { openTickets, emergencies },
     customers,
     bookings,
+    charts: { funnel, months },
+    todayTrips: todayTripDocs.map((trip) => ({
+      id: String(trip._id),
+      code: trip.code,
+      name: trip.name,
+      status: trip.status,
+      startAt: trip.startAt,
+      reportingTime: trip.reportingTime || "",
+      bookedSlots: trip.bookedSlots || 0,
+      capacity: trip.capacity || 0,
+      captain: trip.captainId ? { id: String(trip.captainId._id), name: trip.captainId.name } : null,
+      vehicle: trip.vehicleId ? { id: String(trip.vehicleId._id), number: trip.vehicleId.number || trip.vehicleId.registrationNumber || "" } : null,
+      lastLocationAt: trip.lastLocation?.at || null,
+    })),
+    pendingVerifications: { count: pendingRows[0]?.count || 0, totalPaise: pendingRows[0]?.total || 0 },
+    receivables,
   };
 }
 

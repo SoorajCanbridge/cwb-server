@@ -73,6 +73,14 @@ const PERMISSIONS = [
   { name: "payroll.adjust", module: "payroll", action: "adjust", description: "Post payroll adjustments" },
   { name: "ratings.view", module: "ratings", action: "view", description: "View customer ratings" },
   { name: "ratings.create", module: "ratings", action: "create", description: "Record customer ratings" },
+  { name: "quotations.view", module: "quotations", action: "view", description: "View quotations" },
+  { name: "quotations.create", module: "quotations", action: "create", description: "Create and revise quotations" },
+  { name: "quotations.update", module: "quotations", action: "update", description: "Send, accept, reject, and convert quotations" },
+  { name: "quotations.delete", module: "quotations", action: "delete", description: "Delete draft quotations" },
+  { name: "payments.verify", module: "payments", action: "verify", description: "Verify or reject pending payment claims" },
+  { name: "live.view", module: "live", action: "view", description: "View live trip monitoring" },
+  { name: "trips.override_prep", module: "trips", action: "override_prep", description: "Start trip preparation before the prep window opens" },
+  { name: "trips.settle", module: "trips", action: "settle", description: "Settle completed trips (cash handover, expenses)" },
 ];
 
 const PERMISSION_NAMES = PERMISSIONS.map((permission) => permission.name);

@@ -30,9 +30,19 @@ async function seedRoles(permissions) {
     "vehicles.create",
     "vehicles.update",
     "employees.view",
+    "live.view",
+    "trips.override_prep",
+    "trips.settle",
+    "quotations.view",
   ]);
 
   const booking = names(permissions, [
+    "quotations.view",
+    "quotations.create",
+    "quotations.update",
+    "quotations.delete",
+    "payments.verify",
+    "live.view",
     "leads.view",
     "leads.create",
     "leads.update",
@@ -62,9 +72,12 @@ async function seedRoles(permissions) {
   const finance = names(permissions, [
     "customers.view",
     "bookings.view",
+    "quotations.view",
     "payments.view",
     "payments.create",
     "payments.override",
+    "payments.verify",
+    "trips.settle",
     "invoices.view",
     "invoices.create",
     "invoices.cancel",

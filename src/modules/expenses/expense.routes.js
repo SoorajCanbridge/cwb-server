@@ -22,6 +22,7 @@ const createSchema = Joi.object({
     lat: Joi.number().allow(null),
     lng: Joi.number().allow(null),
     department: Joi.string().allow(""),
+    checklistItemId: objectId,
     status: Joi.string(),
   }).required(),
 });
